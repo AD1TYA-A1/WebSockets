@@ -14,7 +14,8 @@ const httpServer = createServer(app);
 const io = new Server(httpServer, {
     cors: {
         origin: [
-            "https://adm1n-chats.vercel.app"
+            "https://adm1n-chats.vercel.app",
+            // "http://localhost:3000/"
         ],
         methods: ["GET", "POST"],
         credentials: true // ⚠️ added: required for the cookie to be sent on handshake
@@ -23,34 +24,21 @@ const io = new Server(httpServer, {
 
 let db; // will be set once on boot
 
-function parseCookies(cookieHeader) {
-    if (!cookieHeader) return {};
-    return cookieHeader.split("; ").reduce((acc, pair) => {
-        const idx = pair.indexOf("=");
-        if (idx === -1) return acc;
-        const key = pair.substring(0, idx).trim();
-        const value = decodeURIComponent(pair.substring(idx + 1).trim());
-        acc[key] = value;
-        return acc;
-    }, {});
-}
 
 // ── JWT auth on handshake ────────────────────────────────
 io.use((socket, next) => {
+    const token = socket.handshake.auth?.token;
+    if (!token) return next(new Error("Unauthorized"));
+
     try {
-        const cookies = parseCookies(socket.handshake.headers.cookie);
-        const token = cookies.token;
-
-        if (!token) return next(new Error("Unauthorized"));
-
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        // ⚠️ confirm the payload key — could be `decoded._id` instead of `decoded.userId`
         socket.userId = decoded.userId;
         next();
     } catch (err) {
         next(new Error("Unauthorized"));
     }
 });
+
 
 // ── Connection handling ──────────────────────────────────
 io.on("connection", (socket) => {
@@ -62,7 +50,7 @@ io.on("connection", (socket) => {
     // 2️⃣ Chat room — joined only when a specific chat is opened
     socket.on("join_room", (roomId) => {
         socket.join(roomId);
-        // console.log(`Socket ${socket.id} joined room: ${roomId}`);
+        console.log(`Socket ${socket.id} joined room: ${roomId}`);
     });
 
     // ── Sending a message ──────────────────────────────
@@ -70,7 +58,7 @@ io.on("connection", (socket) => {
         // data = { message, sender, receiverId, room, ... }
         // ✅ No DB write here anymore — /api/chats/initiate already saved it via REST.
         // This handler ONLY broadcasts the already-saved message in real time.
-        // console.log(data);
+        console.log(data);
         // console.log(data);
 
         try {
@@ -92,7 +80,7 @@ io.on("connection", (socket) => {
 
     // ── Marking messages as read ───────────────────────
     socket.on("mark_read", async ({ room, userId, senderId }) => {
-        // console.log("mark_read received:", { room, userId }); // ← add this
+        console.log("mark_read received:", { room, userId }); // ← add this
         try {
             await db.collection("chats").updateMany(
                 { conversationId: new ObjectId(room), receiver: new ObjectId(userId), status: "delivered" },
