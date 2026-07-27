@@ -14,8 +14,7 @@ const httpServer = createServer(app);
 const io = new Server(httpServer, {
     cors: {
         origin: [
-            "http://localhost:3000",
-            "https://kpgsg530-3000.inc1.devtunnels.ms"
+            "https://adm1n-chats.vercel.app"
         ],
         methods: ["GET", "POST"],
         credentials: true // ⚠️ added: required for the cookie to be sent on handshake
